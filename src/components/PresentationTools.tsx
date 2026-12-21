@@ -20,6 +20,7 @@ const inks = {
 }
 
 type Props = {
+  hidden: boolean
   tool: Tool
   onToolChange: (tool: Tool) => void
   color: string
@@ -28,7 +29,7 @@ type Props = {
   redo?: () => void
 }
 
-export function PresentationTools({ tool, onToolChange, color, onColorChange, undo, redo }: Props) {
+export function PresentationTools({ hidden, tool, onToolChange, color, onColorChange, undo, redo }: Props) {
   const [vertical, setVertical] = useState(false)
   useEffect(() => {
     const layout = matchMedia('(max-height: 530px) and (orientation: landscape)')
@@ -39,7 +40,7 @@ export function PresentationTools({ tool, onToolChange, color, onColorChange, un
   }, [])
   const orientation = vertical ? 'vertical' : 'horizontal'
   return (
-    <div className="tools-wrap">
+    <div id="presentation-tools" className="tools-wrap" hidden={hidden}>
       <Toolbar className="tools" aria-label="Presentation tools" orientation={orientation}>
         <ToggleGroup<Tool>
           className="tool-choices"

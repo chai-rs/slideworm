@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleCheck,
   CircleHelp,
   CloudOff,
@@ -20,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  PencilRuler,
   Play,
   Plus,
   RotateCcw,
@@ -103,6 +105,7 @@ export function App() {
   const [zoom, setZoom] = useState(100)
   const [collapsed, setCollapsed] = useState(false)
   const [present, setPresent] = useState(false)
+  const [toolbarOpen, setToolbarOpen] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -234,6 +237,7 @@ export function App() {
   }
   function presentDeck() {
     setZoom(100)
+    setToolbarOpen(false)
     setPresent(true)
     wake()
     document.documentElement.requestFullscreen?.().catch(() => {})
@@ -270,7 +274,8 @@ export function App() {
       }
       switch (e.key) {
         case ' ':
-          if ((e.target as HTMLElement)?.closest(present ? '.tools-wrap button' : 'button')) return
+          if ((e.target as HTMLElement)?.closest(present ? '.tools-wrap button, .toolbar-toggle' : 'button'))
+            return
           jump(index + 1)
           break
         case 'ArrowRight':
@@ -454,6 +459,7 @@ export function App() {
               </Button>
             )}
             <PresentationTools
+              hidden={present && !toolbarOpen}
               tool={tool}
               onToolChange={setTool}
               color={color}
@@ -479,7 +485,24 @@ export function App() {
             </div>
             {present ? (
               <div className="show-controls">
+                <Button
+                  className="toolbar-toggle"
+                  {...hint(toolbarOpen ? 'Hide toolbar' : 'Show toolbar')}
+                  aria-expanded={toolbarOpen}
+                  aria-controls="presentation-tools"
+                  onClick={(event) => {
+                    // Return Space to page navigation after a pointer click, but keep keyboard focus.
+                    if (event.detail) event.currentTarget.blur()
+                    setToolbarOpen(!toolbarOpen)
+                    wake()
+                  }}
+                >
+                  <PencilRuler />
+                  {toolbarOpen ? <ChevronDown /> : <ChevronUp />}
+                </Button>
+                <Separator decorative className="line" orientation="vertical" />
                 {nav}
+                <Separator decorative className="line" orientation="vertical" />
                 <Button {...hint('Exit presentation')} onClick={exit}>
                   <X />
                 </Button>

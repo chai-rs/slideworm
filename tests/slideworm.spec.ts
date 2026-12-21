@@ -492,6 +492,42 @@ test('annotations, undo, redo and local persistence', async ({ page }) => {
   await expect(note).toHaveCount(0)
 })
 
+test('each presentation starts with tools collapsed and keeps the chosen tool across toggles', async ({
+  page,
+}) => {
+  const bar = page.getByRole('toolbar', { name: 'Presentation tools' })
+  const show = button(page, 'Show toolbar')
+  const hide = button(page, 'Hide toolbar')
+  await page.keyboard.press('p')
+  await expect(bar).toBeHidden()
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await show.press('Space')
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await button(page, 'Pen (D)').click()
+  await button(page, 'Blue').click()
+  await hide.click()
+  await page.mouse.move(540, 60)
+  await expect(bar).toBeHidden()
+  await expect(button(page, 'Blue')).toBeHidden()
+  await expect(page.locator('.nav')).toHaveText('1 / 8')
+  await page.keyboard.press('Space')
+  await expect(page.locator('.nav')).toHaveText('2 / 8')
+  await expect(bar).toBeHidden()
+  await show.click()
+  await expect(button(page, 'Pen (D)')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Blue')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Undo')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeVisible()
+  await expect(hide).toBeHidden()
+  await button(page, 'Present (P)').click()
+  await expect(bar).toBeHidden()
+  await page.keyboard.press('l')
+  await expect(page.locator('.board.laser')).toBeVisible()
+  await expect(bar).toBeHidden()
+  await expect(page.locator('.nav')).toHaveText('2 / 8')
+})
+
 test('the first toolbar click after idle switches tools without interacting with the page', async ({
   page,
 }) => {
@@ -499,6 +535,7 @@ test('the first toolbar click after idle switches tools without interacting with
   await page.clock.install()
   await button(page, 'Laser pointer (L)').click()
   await button(page, 'Present (P)').click()
+  await button(page, 'Show toolbar').click()
   const bar = page.locator('.present .tools-wrap')
   const clickAfterIdle = async (name: string) => {
     const target = button(page, name)
@@ -646,7 +683,13 @@ test.describe('touch controls', () => {
     await page.clock.install()
     await button(page, 'Pen (D)').tap()
     await button(page, 'Present (P)').tap()
+    const show = button(page, 'Show toolbar')
+    const toggle = (await show.boundingBox())!
+    await page.clock.fastForward(3000)
+    await expect(page.locator('.show-controls')).toHaveCSS('opacity', '0')
+    await page.touchscreen.tap(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2)
     const laser = button(page, 'Laser pointer (L)')
+    await expect(laser).toBeVisible()
     const box = (await laser.boundingBox())!
     await page.clock.fastForward(3000)
     await expect(page.locator('.tools-wrap')).toHaveCSS('opacity', '0')

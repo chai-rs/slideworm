@@ -555,7 +555,8 @@ aside {
   color: #33332f;
   padding: 0;
 }
-.tools button[data-pressed] {
+.tools button[data-pressed],
+.show-controls .toolbar-toggle[aria-expanded='true'] {
   color: var(--ink);
   background: var(--accent);
   box-shadow: inset 0 0 0 1px var(--control-edge);
@@ -934,9 +935,13 @@ footer button {
 .show-controls {
   bottom: max(12px, env(safe-area-inset-bottom));
 }
-.show-controls > button {
-  border-left: 1px solid var(--line);
-  border-radius: 0 8px 8px 0;
+.toolbar-toggle {
+  gap: 3px;
+  padding: 0 7px;
+}
+.toolbar-toggle svg:last-child {
+  width: 14px;
+  height: 14px;
 }
 .present.quiet .tools-wrap:not(:has(:focus-visible)):not(:hover),
 .quiet .show-controls:not(:has(:focus-visible)):not(:hover) {
