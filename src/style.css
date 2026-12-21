@@ -664,6 +664,9 @@ aside {
 .board[data-laser='spotlight'] {
   --pointer: url('/laser-spotlight.svg');
 }
+.board[data-laser='spotlight']:has(.laser-tip:not([hidden])) {
+  cursor: none;
+}
 .laser-beam,
 .laser-tip {
   pointer-events: none;

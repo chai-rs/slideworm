@@ -485,8 +485,10 @@ test('Spotlight follows a press and clears on release or tool change', async ({ 
   const y = box.y + 0.6 * box.height
   await page.mouse.move(box.x + box.width / 2, y)
   await expect(tip).toBeHidden()
+  await expect(board).toHaveCSS('cursor', /laser-spotlight\.svg/)
   await page.mouse.down()
   await page.mouse.move(x, y)
+  await expect(board).toHaveCSS('cursor', 'none')
   const ring = (await tip.boundingBox())!
   expect(ring.width).toBeGreaterThan(box.width * 0.15)
   expect(ring.x + ring.width / 2).toBeCloseTo(x, 0)
@@ -494,6 +496,7 @@ test('Spotlight follows a press and clears on release or tool change', async ({ 
   await expect(tip).toHaveCSS('box-shadow', /rgb\(255, 35, 71\)/)
   await page.mouse.up()
   await expect(tip).toBeHidden()
+  await expect(board).toHaveCSS('cursor', /laser-spotlight\.svg/)
   await page.mouse.down()
   await page.keyboard.press('v')
   await expect(tip).toBeHidden()
