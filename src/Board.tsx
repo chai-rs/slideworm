@@ -52,9 +52,30 @@ function useLaser(mode: LaserMode | undefined) {
   const trail = useRef<LaserPoint[]>([])
   const frame = useRef(0)
   const fade = useRef<Animation | null>(null)
+  const stopResizing = useRef<() => void>(null)
   const tracing = mode === 'trace'
   const spotlight = mode === 'spotlight'
 
+  function startSpotlight(board: HTMLDivElement, light: HTMLSpanElement) {
+    let size = 22
+    light.style.width = `${size}cqw`
+    function resize(e: WheelEvent) {
+      const { deltaMode, deltaY } = e
+      if (e.ctrlKey || e.metaKey || !deltaY) return
+      e.preventDefault()
+      // Treat 100 pixels or three lines as one wheel notch, keeping fractional trackpad movement.
+      let steps = deltaY / 100
+      if (deltaMode === WheelEvent.DOM_DELTA_LINE) steps = deltaY / 3
+      if (deltaMode === WheelEvent.DOM_DELTA_PAGE) steps = deltaY
+      size = clamp(size - 2 * steps, 56, 6)
+      light.style.width = `${size}cqw`
+    }
+    board.addEventListener('wheel', resize, { passive: false })
+    stopResizing.current = () => {
+      board.removeEventListener('wheel', resize)
+      light.style.width = ''
+    }
+  }
   function clear() {
     cancelAnimationFrame(frame.current)
     frame.current = 0
@@ -104,7 +125,10 @@ function useLaser(mode: LaserMode | undefined) {
     frame.current = tracing ? 0 : requestAnimationFrame(paint)
   }
   function point(e: PointerEvent<HTMLDivElement>, drag: boolean) {
-    if (e.type === 'pointerdown') clear()
+    if (e.type === 'pointerdown') {
+      clear()
+      if (spotlight && tip.current) startSpotlight(e.currentTarget, tip.current)
+    }
     if (spotlight && !drag) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = (px: number) => clamp(((px - rect.left) * 1600) / rect.width, 1600)
@@ -129,6 +153,8 @@ function useLaser(mode: LaserMode | undefined) {
     if (!frame.current) frame.current = requestAnimationFrame(paint)
   }
   function hide() {
+    stopResizing.current?.()
+    stopResizing.current = null
     if (tip.current) tip.current.hidden = true
   }
   function release() {

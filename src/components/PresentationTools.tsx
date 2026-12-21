@@ -119,7 +119,7 @@ export function PresentationTools({
             </svg>
             Trace
           </Toggle>
-          <Toggle value="spotlight" title="Hold to dim everything around the pointer">
+          <Toggle value="spotlight" title="Hold to spotlight. Scroll up to enlarge or down to shrink.">
             <svg viewBox="0 0 28 20" aria-hidden="true">
               <rect x="1" y="1" width="26" height="18" rx="4" fill="#383938" />
               <circle cx="16" cy="9" r="5" fill="white" stroke="currentColor" strokeWidth="1.5" />

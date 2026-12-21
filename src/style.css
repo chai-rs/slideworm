@@ -674,17 +674,14 @@ aside {
   z-index: 2;
 }
 .laser-tip {
-  top: -10px;
-  left: -10px;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
   width: 20px;
-  height: 20px;
+  aspect-ratio: 1;
   background: var(--pointer);
 }
 .board[data-laser='spotlight'] .laser-tip {
-  width: 22cqw;
-  height: 22cqw;
-  top: -11cqw;
-  left: -11cqw;
   border-radius: 50%;
   background: none;
   box-shadow:

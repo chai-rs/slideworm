@@ -474,12 +474,33 @@ test('Trace keeps a red line until release, then fades without adding ink', asyn
   await expect(button(page, 'Undo')).toBeDisabled()
 })
 
-test('Spotlight follows a press and clears on release or tool change', async ({ page }) => {
+test('Spotlight only takes over scrolling while held on a zoomed page', async ({ page }) => {
+  for (let i = 0; i < 6; i++) await button(page, 'Zoom in').click()
+  await page.keyboard.press('l')
+  await button(page, 'Spotlight').click()
+  const view = page.locator('.viewport')
+  const scrollTop = () => view.evaluate((el) => el.scrollTop)
+  const top = await scrollTop()
+  const tip = page.locator('.board .laser-tip')
+  await view.hover()
+  await page.mouse.down()
+  const initial = (await tip.boundingBox())!.width
+  await page.mouse.wheel(0, 80)
+  await expect.poll(async () => (await tip.boundingBox())!.width).toBeLessThan(initial)
+  expect(await scrollTop()).toBe(top)
+  await page.mouse.up()
+  await page.mouse.wheel(0, 80)
+  await expect.poll(scrollTop).toBeGreaterThan(top)
+  await expect(button(page, 'Reset zoom')).toHaveText('160%')
+})
+
+test('Spotlight resizes around the pointer and resets on each press or tool change', async ({ page }) => {
   await button(page, 'Laser pointer (L)').click()
   await button(page, 'Spotlight').click()
   await button(page, 'Present (P)').click()
   const board = page.locator('.board')
   const tip = board.locator('.laser-tip')
+  const diameter = async () => (await tip.boundingBox())!.width
   const box = (await board.boundingBox())!
   const x = box.x + 0.7 * box.width
   const y = box.y + 0.6 * box.height
@@ -487,17 +508,25 @@ test('Spotlight follows a press and clears on release or tool change', async ({ 
   await expect(tip).toBeHidden()
   await expect(board).toHaveCSS('cursor', /laser-spotlight\.svg/)
   await page.mouse.down()
+  const initial = await diameter()
+  expect(initial).toBeCloseTo(box.width * 0.22, 0)
+  await page.mouse.wheel(0, -100)
+  await expect.poll(diameter).toBeGreaterThan(initial)
   await page.mouse.move(x, y)
   await expect(board).toHaveCSS('cursor', 'none')
   const ring = (await tip.boundingBox())!
-  expect(ring.width).toBeGreaterThan(box.width * 0.15)
+  expect(ring.width).toBeGreaterThan(initial)
+  expect(ring.height).toBeCloseTo(ring.width, 0)
   expect(ring.x + ring.width / 2).toBeCloseTo(x, 0)
   expect(ring.y + ring.height / 2).toBeCloseTo(y, 0)
   await expect(tip).toHaveCSS('box-shadow', /rgb\(255, 35, 71\)/)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(diameter).toBeLessThan(initial)
   await page.mouse.up()
   await expect(tip).toBeHidden()
   await expect(board).toHaveCSS('cursor', /laser-spotlight\.svg/)
   await page.mouse.down()
+  expect(await diameter()).toBeCloseTo(initial, 2)
   await page.keyboard.press('v')
   await expect(tip).toBeHidden()
   await page.mouse.up()

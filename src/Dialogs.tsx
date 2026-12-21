@@ -265,8 +265,8 @@ export function Shortcuts() {
         cancel. On touchscreens, drag the page number.
       </p>
       <p>
-        Press L to use the laser. Drag for a short Trail, draw a fading Trace, or hold Spotlight to dim the
-        rest of the page.
+        Press L for the laser. Drag for a short Trail or a fading Trace. Hold Spotlight and scroll to
+        resize it. Each press starts at the default size.
       </p>
       <p>
         Click a note to edit text and font size. Drag the note to move it or a corner to resize it. With
