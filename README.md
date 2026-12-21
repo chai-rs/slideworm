@@ -120,7 +120,7 @@ npm run preview -- --host 127.0.0.1 --port 4180
 - `src/Board.tsx` รับตำแหน่งจาก Pointer Events ใช้ [@excalidraw/laser-pointer](https://www.npmjs.com/package/@excalidraw/laser-pointer) วาดเส้นเลเซอร์บน Canvas และใช้ SVG วาดรอยปากกากับไฮไลต์
 - `src/SlideView.tsx` กับ `src/slides.css` วาดสไลด์และธีมกระดาษตัดแปะ สีเขียวไลม์ โดยใช้สีหลัก `#E4F222` และตัวอักษร `#262626` ตาม [Folio](https://folio.demo.beui.dev/app/)
 - `src/storage.ts` เก็บรูปแยกจากข้อความและรอยเขียน เพื่อลดการเขียนรูปเดิมซ้ำ
-- `scripts/offline.mjs` สร้างแคชตามเวอร์ชันของไฟล์ที่ build
+- `scripts/offline.mjs` เก็บไฟล์ออฟไลน์แยกตามรุ่น เมื่อเปิดหรือรีเฟรชเว็บ จะตรวจหน้าแรกและไอคอน SVG จากเซิร์ฟเวอร์ก่อน หากเชื่อมต่อไม่ได้จะใช้รุ่นที่เก็บไว้ในเครื่อง
 
 ## Cloudflare
 

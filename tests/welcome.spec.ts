@@ -33,6 +33,22 @@ test('stays on the welcome screen until the first deck is created, then resumes 
   await expect(page.locator('.entry')).toHaveText(['เด็คแรก'])
 })
 
+test('the first online reload bypasses stale offline HTML and laser icons', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open sample deck' }).click()
+  await expect(page.locator('.status')).toHaveText('Saved')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await page.evaluate(async () => {
+    const name = (await caches.keys()).find((key) => key.startsWith('slideworm-'))!
+    const cache = await caches.open(name)
+    await cache.put('/', new Response('Previous release', { headers: { 'Content-Type': 'text/html' } }))
+    await cache.put('/laser-spotlight.svg', new Response('Previous cursor'))
+  })
+  await page.reload()
+  await expect(page.locator('.board')).toBeVisible()
+  expect(await page.evaluate(async () => (await fetch('/laser-spotlight.svg')).text())).toContain('<svg')
+})
+
 test('can drop a file on the welcome screen while offline without creating the sample deck', async ({
   context,
   page,

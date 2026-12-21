@@ -50,7 +50,15 @@ self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
   if(event.request.method!=='GET'||url.origin!==location.origin)return
   const path=url.pathname==='/index.html'?'/':url.pathname
-  event.respondWith(caches.open(cacheName).then(async cache=>(await cache.match(path))||fetch(event.request)))
+  event.respondWith((async()=>{
+    // The entry page and icons keep their URLs across releases. Keep the complete offline build intact.
+    if(path==='/'||path.endsWith('.svg')) {
+      const fresh=await fetch(event.request,{cache:'no-cache',signal:AbortSignal.timeout(4000)}).catch(()=>null)
+      if(fresh?.ok)return fresh
+      return (await caches.match(path,{cacheName}))||fresh||Response.error()
+    }
+    return (await caches.match(path,{cacheName}))||fetch(event.request)
+  })())
 })
 `,
 )
