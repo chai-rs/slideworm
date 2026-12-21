@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { LaserPointer, type Point as LaserPoint } from '@excalidraw/laser-pointer'
 import { Button } from '@ui-sdk/react/button'
 import { Separator } from '@ui-sdk/react/separator'
 import { Textarea } from '@ui-sdk/react/textarea'
@@ -47,41 +48,70 @@ const trailLifetimeMs = 180
 function useLaser() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const tip = useRef<HTMLSpanElement>(null)
-  const trail = useRef<(Point & { t: number })[]>([])
+  const trail = useRef<LaserPoint[]>([])
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   function paint() {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    const now = performance.now()
+    const cutoff = performance.now() - trailLifetimeMs
     const points = trail.current
-    // Keep the last point as the starting point if the presenter pauses mid-drag.
-    while (points.length > 1 && now - points[1].t >= trailLifetimeMs) points.shift()
+    while (points.length > 1 && points[1][2] <= cutoff) points.shift()
     ctx.clearRect(0, 0, 1600, 900)
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = '#ff2347'
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1],
-        b = points[i]
-      const opacity = 1 - (now - b.t) / trailLifetimeMs
-      ctx.lineWidth = 2 + opacity * 5
-      ctx.globalAlpha = opacity
-      ctx.beginPath()
-      ctx.moveTo(a.x * 16, a.y * 9)
-      ctx.lineTo(b.x * 16, b.y * 9)
-      ctx.stroke()
+    if (points.length < 2) {
+      frame.current = 0
+      return
     }
-    frame.current = points.length > 1 ? requestAnimationFrame(paint) : 0
+
+    // Use sample time as pressure. Smooth the outline so the head never lags behind the cursor.
+    const stroke = new LaserPointer({
+      size: 3.5,
+      simplify: 0,
+      streamline: 0,
+      sizeMapping: ({ pressure }) => 0.16 + 0.84 * ((pressure - cutoff) / trailLifetimeMs),
+    })
+    const [first, next] = points
+    if (first[2] < cutoff) {
+      // Slide the tail between samples instead of dropping a whole segment at once.
+      const t = (next[2] - cutoff) / Math.min(trailLifetimeMs, next[2] - first[2])
+      stroke.addPoint([next[0] + t * (first[0] - next[0]), next[1] + t * (first[1] - next[1]), cutoff])
+    } else stroke.addPoint(first)
+    for (let i = 1; i < points.length; i++) stroke.addPoint(points[i])
+    const outline = stroke.getStrokeOutline()
+    ctx.globalAlpha = (points[points.length - 1][2] - cutoff) / trailLifetimeMs
+    ctx.fillStyle = '#ff2347'
+    ctx.beginPath()
+    ctx.moveTo(outline[0][0], outline[0][1])
+    for (let i = 1; i < outline.length; i++) {
+      const [x, y] = outline[i - 1]
+      const [nx, ny] = outline[i]
+      ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
+    }
+    ctx.fill()
+    frame.current = requestAnimationFrame(paint)
   }
-  function point(e: PointerEvent<HTMLDivElement>, position: Point, drag: boolean) {
+  function point(e: PointerEvent<HTMLDivElement>, drag: boolean) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = (px: number) => clamp(((px - rect.left) * 1600) / rect.width, 1600)
+    const y = (py: number) => clamp(((py - rect.top) * 900) / rect.height, 900)
     // The mouse uses a native cursor. Touch and pen move the same dot independently of the trail.
     if (tip.current && e.pointerType !== 'mouse') {
       tip.current.hidden = false
-      tip.current.style.translate = `${position.x}cqw ${(position.y * 9) / 16}cqw`
+      tip.current.style.translate = `${x(e.clientX) / 16}cqw ${y(e.clientY) / 16}cqw`
     }
     if (!drag) return
-    if (e.type === 'pointerdown') trail.current = []
-    trail.current.push({ ...position, t: performance.now() })
+    const points = trail.current
+    if (e.type === 'pointerdown') points.length = 0
+    const now = performance.now()
+    const samples = e.nativeEvent.getCoalescedEvents?.()
+    for (const event of samples?.length ? samples : [e.nativeEvent]) {
+      const px = x(event.clientX)
+      const py = y(event.clientY)
+      const last = points.at(-1)
+      if (last && last[0] === px && last[1] === py) continue
+      const time = now - (e.nativeEvent.timeStamp - event.timeStamp)
+      points.push([px, py, clamp(time, now, last?.[2])])
+    }
     if (!frame.current) frame.current = requestAnimationFrame(paint)
   }
   function hide() {
@@ -221,7 +251,7 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
     const drag: Gesture = { origin: p, pointer: e.pointerId, corner }
     gesture.current = drag
     if (tool === 'select' && note) drag.note = note
-    if (tool === 'laser') laser.point(e, p, true)
+    if (tool === 'laser') laser.point(e, true)
     if (tool === 'eraser') {
       if (note) removeNote(note.id)
       else erase(e.target as Element)
@@ -243,7 +273,7 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
     const drag = gesture.current
     if (drag && drag.pointer !== e.pointerId) return
     if (tool === 'laser') {
-      if (drag || e.pointerType !== 'mouse') laser.point(e, point(e), !!drag)
+      if (drag || e.pointerType !== 'mouse') laser.point(e, !!drag)
       return
     }
     if (!drag) return

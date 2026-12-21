@@ -416,9 +416,37 @@ test('laser uses the mouse cursor on hover and fades a short trail without leavi
   await page.clock.runFor(32)
   expect(await alpha(800)).toBeGreaterThan(0)
   await page.mouse.up()
-  await page.clock.runFor(200)
+  await page.clock.runFor(95)
   expect(await alpha(800)).toBe(0)
+  expect(await alpha(1100)).toBeGreaterThan(0)
+  await page.clock.runFor(105)
+  expect(await alpha(1100)).toBe(0)
   await expect(button(page, 'Undo')).toBeDisabled()
+})
+
+test('laser rounds a fast turn while the head stays at the latest pointer position', async ({ page }) => {
+  await page.keyboard.press('l')
+  const board = page.locator('.board')
+  const box = (await board.boundingBox())!
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  const move = (x: number, y: number) => page.mouse.move(box.x + box.width * x, box.y + box.height * y)
+  await move(0.3, 0.7)
+  await page.mouse.down()
+  await move(0.5, 0.4)
+  await move(0.7, 0.7)
+  await page.clock.runFor(16)
+  const stroke = await board.locator('.laser-beam').evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!
+    const center = ctx.getImageData(800, 0, 1, 900).data
+    const peak = Math.floor(center.findIndex((v, i) => i % 4 === 3 && v > 0) / 4)
+    return { peak, head: ctx.getImageData(1120, 630, 1, 1).data[3] }
+  })
+  // A straight polyline would have a sharp point at y = 360.
+  expect(stroke.peak).toBeGreaterThan(365)
+  expect(stroke.peak).toBeLessThan(495)
+  expect(stroke.head).toBeGreaterThan(0)
+  await page.mouse.up()
 })
 
 test('annotations, undo, redo and local persistence', async ({ page }) => {

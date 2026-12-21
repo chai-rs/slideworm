@@ -111,7 +111,7 @@ npm run preview -- --host 127.0.0.1 --port 4180
 
 - `core/src/lib.rs` แบ่งหัวข้อและจัดหน้าข้อความโดยรักษากลุ่มอักขระ Unicode
 - `src/import.ts` อ่านไฟล์ด้วย Web APIs, PDF.js และ fflate แล้วส่งข้อความเข้า WebAssembly
-- `src/Board.tsx` ใช้ Pointer Events, Canvas และ SVG สำหรับการเขียนบนสไลด์
+- `src/Board.tsx` รับตำแหน่งจาก Pointer Events ใช้ [@excalidraw/laser-pointer](https://www.npmjs.com/package/@excalidraw/laser-pointer) วาดเส้นเลเซอร์บน Canvas และใช้ SVG วาดรอยปากกากับไฮไลต์
 - `src/SlideView.tsx` กับ `src/slides.css` วาดสไลด์และธีมกระดาษตัดแปะ สีเขียวไลม์ โดยใช้สีหลัก `#E4F222` และตัวอักษร `#262626` ตาม [Folio](https://folio.demo.beui.dev/app/)
 - `src/storage.ts` เก็บรูปแยกจากข้อความและรอยเขียน เพื่อลดการเขียนรูปเดิมซ้ำ
 - `scripts/offline.mjs` สร้างแคชตามเวอร์ชันของไฟล์ที่ build
