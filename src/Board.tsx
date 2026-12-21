@@ -1,0 +1,408 @@
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { Button } from '@ui-sdk/react/button'
+import { Separator } from '@ui-sdk/react/separator'
+import { Textarea } from '@ui-sdk/react/textarea'
+import { Check, Trash2 } from 'lucide-react'
+import { ColorPalette } from './components/ColorPalette'
+import { committedSize, NoteFontSize } from './components/NoteFontSize'
+import { Page, Ink, Fit, noteStyle, type PageProps } from './SlideView'
+import {
+  defaultNoteSize,
+  noteBounds,
+  noteFontSize,
+  type Marks,
+  type Note,
+  type Point,
+  type Stroke,
+  type Tool,
+} from './model'
+
+const colors = {
+  Green: '#bdeabf',
+  Lime: '#f3fa89',
+  Yellow: '#ffeb84',
+  Pink: '#ffc2b8',
+  Blue: '#bde5fd',
+  Periwinkle: '#8facff',
+}
+const clamp = (n: number, max: number, min = 0) => Math.max(min, Math.min(max, n))
+const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
+type Corner = (typeof corners)[number]
+const coords = (point: Point) => Math.round(point.x * 16) + ' ' + Math.round(point.y * 9)
+
+function adjustNote(note: Note, dx: number, dy: number, corner?: Corner): Note {
+  const { x, y, width, height } = noteBounds(note)
+  if (!corner) {
+    return { ...note, x: clamp(x + dx, 100 - width), y: clamp(y + dy, 100 - height, 1.3) }
+  }
+  const left = corner.endsWith('left')
+  const top = corner.startsWith('top')
+  const w = clamp(width + (left ? -dx : dx), left ? x + width : 100 - x, 10)
+  const h = clamp(height + (top ? -dy : dy), top ? y + height - 1.3 : 100 - y, 14)
+  return { ...note, x: left ? x + width - w : x, y: top ? y + height - h : y, width: w, height: h }
+}
+
+const trailLifetimeMs = 180
+
+function useLaser() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
+  const trail = useRef<(Point & { t: number })[]>([])
+  const frame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  function paint() {
+    const ctx = canvas.current?.getContext('2d')
+    if (!ctx) return
+    const now = performance.now()
+    const points = trail.current
+    // Keep the last point as the starting point if the presenter pauses mid-drag.
+    while (points.length > 1 && now - points[1].t >= trailLifetimeMs) points.shift()
+    ctx.clearRect(0, 0, 1600, 900)
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#ff2347'
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      const opacity = 1 - (now - b.t) / trailLifetimeMs
+      ctx.lineWidth = 2 + opacity * 5
+      ctx.globalAlpha = opacity
+      ctx.beginPath()
+      ctx.moveTo(a.x * 16, a.y * 9)
+      ctx.lineTo(b.x * 16, b.y * 9)
+      ctx.stroke()
+    }
+    frame.current = points.length > 1 ? requestAnimationFrame(paint) : 0
+  }
+  function point(e: PointerEvent<HTMLDivElement>, position: Point, drag: boolean) {
+    // The mouse uses a native cursor. Touch and pen move the same dot independently of the trail.
+    if (tip.current && e.pointerType !== 'mouse') {
+      tip.current.hidden = false
+      tip.current.style.translate = `${position.x}cqw ${(position.y * 9) / 16}cqw`
+    }
+    if (!drag) return
+    if (e.type === 'pointerdown') trail.current = []
+    trail.current.push({ ...position, t: performance.now() })
+    if (!frame.current) frame.current = requestAnimationFrame(paint)
+  }
+  function hide() {
+    if (tip.current) tip.current.hidden = true
+  }
+  return { canvas, tip, point, hide }
+}
+
+type Gesture = {
+  pointer: number
+  origin: Point
+  note?: Note
+  corner?: Corner
+  stroke?: Stroke
+  moved?: boolean
+}
+type Props = PageProps & {
+  tool: Tool
+  color: string
+  onChange: (change: Partial<Marks>) => void
+  select: () => void
+  step: (by: number) => void
+  presenting: boolean
+}
+
+export function Board({ slide, index, total, tool, color, onChange, select, step, presenting }: Props) {
+  const laser = useLaser()
+  const gesture = useRef<Gesture | null>(null)
+  const [drawing, setDrawing] = useState<Stroke>()
+  const [moving, setMoving] = useState<Note>()
+  const [editing, setEditing] = useState<string>()
+  const [draft, setDraft] = useState('')
+  const [fontSize, setFontSize] = useState<number>()
+  const [fitted, setFitted] = useState(0)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const sizeInput = useRef<HTMLInputElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const { notes, strokes } = slide
+  const edit = (note: Note) => {
+    setEditing(note.id)
+    setDraft(note.text)
+    setFontSize(note.fontSize)
+  }
+  useLayoutEffect(() => {
+    const bar = menu.current
+    if (!bar) return
+    const note = bar.parentElement!
+    const viewport = note.closest('.viewport')!
+    const position = () => {
+      const rect = note.getBoundingClientRect()
+      const view = viewport.getBoundingClientRect()
+      const { offsetWidth: w, offsetHeight: h } = bar
+      const above = rect.top - view.top
+      const below = view.bottom - rect.bottom
+      let left = rect.left + (rect.width - w) / 2
+      let top = below < h + 16 && below < above ? rect.top - h - 12 - rect.width * 0.04 : rect.bottom + 12
+      if (Math.max(above, below) < h + 16) {
+        const right = view.right - rect.right
+        if (Math.max(right, rect.left - view.left) >= w + 18) {
+          left = right >= w + 18 ? rect.right + 12 : rect.left - w - 12
+          top = rect.top + (rect.height - h) / 2
+        }
+      }
+      bar.style.left = clamp(left, view.right - w - 6, view.left + 6) - rect.left + 'px'
+      bar.style.top = clamp(top, view.bottom - h - 4, view.top + 4) - rect.top + 'px'
+    }
+    position()
+    area.current?.focus({ preventScroll: true })
+    const observer = new ResizeObserver(position)
+    observer.observe(note)
+    observer.observe(bar)
+    observer.observe(viewport)
+    viewport.addEventListener('scroll', position)
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', position)
+    }
+  }, [editing])
+  useEffect(() => {
+    laser.hide()
+  }, [tool])
+  function updateNote(note: Note) {
+    onChange({ notes: notes.map((n) => (n.id === note.id ? note : n)) })
+  }
+  function finishEdit(note: Note) {
+    const size = committedSize(sizeInput.current, fontSize)
+    setEditing(undefined)
+    if (draft !== note.text || size !== note.fontSize) updateNote({ ...note, text: draft, fontSize: size })
+  }
+  function removeNote(id: string) {
+    setEditing(undefined)
+    onChange({ notes: notes.filter((n) => n.id !== id) })
+  }
+  const point = (e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return {
+      x: clamp((100 * (e.clientX - rect.left)) / rect.width, 100),
+      y: clamp((100 * (e.clientY - rect.top)) / rect.height, 100),
+    }
+  }
+  function erase(element: Element | null) {
+    const id = element?.getAttribute('data-stroke')
+    if (id && strokes.some((s) => s.id === id)) onChange({ strokes: strokes.filter((s) => s.id !== id) })
+  }
+  function down(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || !e.isPrimary) return
+    const target = e.target as HTMLElement
+    const id = target.closest<HTMLElement>('[data-note]')?.dataset.note
+    const note = notes.find((n) => n.id === id)
+    const corner = target.dataset.resize as Corner | undefined
+    if (editing && (!corner || id !== editing)) {
+      if (id !== editing && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      return
+    }
+    const p = point(e)
+    if (corner) e.preventDefault()
+    if (tool === 'sticky') {
+      e.preventDefault()
+      const { width, height } = defaultNoteSize
+      const board = e.currentTarget.getBoundingClientRect()
+      const view = e.currentTarget.closest('.viewport')!.getBoundingClientRect()
+      const x = (px: number) => ((px - board.left) * 100) / board.width
+      const y = (px: number) => ((px - board.top) * 100) / board.height
+      const newNote: Note = {
+        id: crypto.randomUUID(),
+        x: clamp(p.x - width / 2, Math.min(100, x(view.right)) - width, Math.max(0, x(view.left))),
+        y: clamp(p.y - height / 2, Math.min(100, y(view.bottom)) - height, Math.max(0, y(view.top)) + 1.3),
+        color: colors.Green,
+        text: '',
+      }
+      onChange({ notes: [...notes, newNote] })
+      select()
+      edit(newNote)
+      return
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const drag: Gesture = { origin: p, pointer: e.pointerId, corner }
+    gesture.current = drag
+    if (tool === 'select' && note) drag.note = note
+    if (tool === 'laser') laser.point(e, p, true)
+    if (tool === 'eraser') {
+      if (note) removeNote(note.id)
+      else erase(e.target as Element)
+    }
+    if (tool === 'pen' || tool === 'highlighter') {
+      const marker = tool === 'highlighter'
+      drag.stroke = {
+        id: crypto.randomUUID(),
+        color,
+        width: marker ? 32 : 5,
+        translucent: marker,
+        path: 'M' + coords(p) + 'l.01 0',
+      }
+      setDrawing(drag.stroke)
+    }
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary) return
+    const drag = gesture.current
+    if (drag && drag.pointer !== e.pointerId) return
+    if (tool === 'laser') {
+      if (drag || e.pointerType !== 'mouse') laser.point(e, point(e), !!drag)
+      return
+    }
+    if (!drag) return
+    const p = point(e)
+    const dx = p.x - drag.origin.x,
+      dy = p.y - drag.origin.y
+    if (Math.abs(dx) + Math.abs(dy) > 0.55) drag.moved = true
+    if (drag.note && drag.moved) setMoving(adjustNote(drag.note, dx, dy, drag.corner))
+    if (drag.stroke) {
+      drag.stroke = { ...drag.stroke, path: drag.stroke.path + 'L' + coords(p) }
+      setDrawing(drag.stroke)
+    }
+    if (tool === 'eraser') erase(document.elementFromPoint(e.clientX, e.clientY))
+  }
+  function reset() {
+    gesture.current = null
+    setDrawing(undefined)
+    setMoving(undefined)
+    laser.hide()
+  }
+  function up(e: PointerEvent<HTMLDivElement>) {
+    const drag = gesture.current
+    if (!drag || drag.pointer !== e.pointerId) return
+    reset()
+    if (drag.stroke) onChange({ strokes: [...strokes, drag.stroke] })
+    if (drag.note) {
+      if (moving) updateNote(moving)
+      else if (!drag.corner) edit(drag.note)
+    } else if (tool === 'select' && !editing) {
+      const p = point(e)
+      const dx = p.x - drag.origin.x
+      if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(p.y - drag.origin.y)) step(dx < 0 ? 1 : -1)
+      else if (presenting && !drag.moved) step(p.x < 25 ? -1 : 1)
+    }
+  }
+  // Keep edge taps on the slide instead of letting touch hit-testing choose a nearby zoom button.
+  return (
+    <div
+      className={'board ' + tool}
+      tabIndex={tool === 'sticky' ? -1 : undefined}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={reset}
+      onPointerLeave={() => {
+        if (!gesture.current) laser.hide()
+      }}
+    >
+      <Page slide={slide} index={index} total={total} />
+      <svg viewBox="0 0 1600 900" className="drawing">
+        {strokes.map((stroke) => (
+          <Ink key={stroke.id} stroke={stroke} />
+        ))}
+        {drawing && <Ink stroke={drawing} />}
+      </svg>
+      {notes.map((original) => {
+        const note = moving?.id === original.id ? moving : original
+        const active = editing === note.id
+        const size = noteFontSize(active ? { ...note, fontSize } : note)
+        return (
+          <div
+            key={note.id}
+            data-note={note.id}
+            role={active ? undefined : 'button'}
+            tabIndex={tool === 'select' && !active ? 0 : undefined}
+            aria-label={active ? undefined : note.text || 'Edit sticky note'}
+            onBlurCapture={(e) => {
+              if (active && !e.currentTarget.contains(e.relatedTarget)) finishEdit(note)
+            }}
+            onKeyDown={(e) => {
+              if (active) {
+                e.stopPropagation()
+                if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) finishEdit(note)
+              } else if (e.key === 'Enter' || e.key === ' ') {
+                e.stopPropagation()
+                e.preventDefault()
+                edit(note)
+              }
+            }}
+            className={'postit' + (active ? ' editing' : '')}
+            style={noteStyle(note)}
+          >
+            <Fit size={size} onFit={active ? setFitted : undefined}>
+              {active ? draft : note.text}
+            </Fit>
+            {active && (
+              <Textarea
+                ref={area}
+                value={draft}
+                maxLength={160}
+                placeholder="Write a note…"
+                aria-label="Sticky note"
+                onValueChange={setDraft}
+              />
+            )}
+            {active && (
+              <div
+                ref={menu}
+                className="note-menu"
+                onPointerDown={(e) => {
+                  if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+                }}
+              >
+                <div className="note-actions">
+                  <ColorPalette
+                    className="note-swatches"
+                    label="Note color"
+                    colors={colors}
+                    value={note.color}
+                    onChange={(color) => updateNote({ ...note, color })}
+                  />
+                  <Separator decorative className="line" orientation="vertical" />
+                  <Button
+                    aria-label="Delete note"
+                    data-agent-confirm="Delete this note"
+                    onClick={() => removeNote(note.id)}
+                  >
+                    <Trash2 />
+                  </Button>
+                  <Button className="primary" aria-label="Save note" onClick={() => finishEdit(note)}>
+                    <Check />
+                  </Button>
+                </div>
+                <NoteFontSize
+                  ref={sizeInput}
+                  value={fontSize}
+                  fitted={fitted || size}
+                  onChange={setFontSize}
+                  onEnter={() => area.current?.focus({ preventScroll: true })}
+                />
+              </div>
+            )}
+            {tool === 'select' &&
+              (active || (!editing && !presenting)) &&
+              corners.map((corner) => (
+                <span
+                  key={corner}
+                  className="note-resize"
+                  data-resize={corner}
+                  role={active ? 'button' : undefined}
+                  tabIndex={active ? 0 : undefined}
+                  aria-label={active ? 'Resize note ' + corner : undefined}
+                  aria-keyshortcuts={active ? 'ArrowUp ArrowDown ArrowLeft ArrowRight' : undefined}
+                  title="Drag or use arrow keys to resize"
+                  onKeyDown={(e) => {
+                    const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+                    const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+                    if (dx || dy) {
+                      e.preventDefault()
+                      updateNote(adjustNote(note, dx, dy, corner))
+                    }
+                  }}
+                />
+              ))}
+          </div>
+        )
+      })}
+      <canvas className="laser-beam" ref={laser.canvas} width={1600} height={900} />
+      <span className="laser-tip" ref={laser.tip} aria-hidden="true" hidden />
+    </div>
+  )
+}

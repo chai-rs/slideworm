@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react'
+import { Toggle, ToggleGroup } from '@ui-sdk/react/toggle'
+import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar'
+import { Eraser, Highlighter, Laser, MousePointer2, PenLine, Redo2, StickyNote, Undo2 } from 'lucide-react'
+import type { Tool } from '../model'
+import { ColorPalette } from './ColorPalette'
+
+export const tools = [
+  ['select', 'Select', 'V', MousePointer2],
+  ['laser', 'Laser pointer', 'L', Laser],
+  ['pen', 'Pen', 'D', PenLine],
+  ['highlighter', 'Highlighter', 'H', Highlighter],
+  ['sticky', 'Sticky note', 'S', StickyNote],
+  ['eraser', 'Eraser', 'E', Eraser],
+] as const
+
+const inks = {
+  pen: { Black: '#1f1f22', Red: '#ee3d24', Blue: '#305fee', Green: '#138844', White: '#ffffff' },
+  highlighter: { Lime: '#e4f222', Orange: '#ffdc00', Pink: '#ff6385', Blue: '#51b7ff', Mint: '#61e693' },
+}
+
+type Props = {
+  tool: Tool
+  onToolChange: (tool: Tool) => void
+  color: string
+  onColorChange: (color: string) => void
+  undo?: () => void
+  redo?: () => void
+}
+
+export function PresentationTools({ tool, onToolChange, color, onColorChange, undo, redo }: Props) {
+  const [vertical, setVertical] = useState(false)
+  useEffect(() => {
+    const layout = matchMedia('(max-height: 530px) and (orientation: landscape)')
+    const sync = () => setVertical(layout.matches)
+    sync()
+    layout.addEventListener('change', sync)
+    return () => layout.removeEventListener('change', sync)
+  }, [])
+  const orientation = vertical ? 'vertical' : 'horizontal'
+  return (
+    <div className="tools-wrap">
+      <Toolbar className="tools" aria-label="Presentation tools" orientation={orientation}>
+        <ToggleGroup<Tool>
+          className="tool-choices"
+          aria-label="Active tool"
+          orientation={orientation}
+          value={[tool]}
+          deselectable={false}
+          onValueChange={([value]) => onToolChange(value)}
+        >
+          {tools.map(([name, label, key, Icon]) => (
+            <Toggle
+              key={name}
+              value={name}
+              aria-label={label + ' (' + key + ')'}
+              title={label + ' (' + key + ')'}
+              aria-keyshortcuts={key}
+              className={'tool ' + name}
+            >
+              <Icon fill={name === 'select' ? 'currentColor' : 'none'} />
+              <small>{key}</small>
+            </Toggle>
+          ))}
+        </ToggleGroup>
+        <ToolbarSeparator className="line" />
+        <ToolbarButton
+          aria-label="Undo"
+          title="Undo"
+          disabled={!undo}
+          focusableWhenDisabled={false}
+          onClick={undo}
+        >
+          <Undo2 />
+        </ToolbarButton>
+        <ToolbarButton
+          aria-label="Redo"
+          title="Redo"
+          disabled={!redo}
+          focusableWhenDisabled={false}
+          onClick={redo}
+        >
+          <Redo2 />
+        </ToolbarButton>
+      </Toolbar>
+      {(tool === 'pen' || tool === 'highlighter') && (
+        <ColorPalette
+          className={'palette ' + tool}
+          label={tool === 'pen' ? 'Pen color' : 'Highlighter color'}
+          colors={inks[tool]}
+          value={color}
+          onChange={onColorChange}
+        />
+      )}
+    </div>
+  )
+}

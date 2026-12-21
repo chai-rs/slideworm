@@ -1,0 +1,16 @@
+node_modules
+dist
+core/target
+public/core.wasm
+public/pdfjs
+.wrangler
+test-results
+playwright-report
+.dev.vars*
+.env*
+.DS_Store
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.vinext

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/worm.svg" />
+    <title>Slideworm UI SDK test</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import { createAgent } from '@ui-sdk/react/agent'
+      import { App } from '../src/App'
+      import '../src/style.css'
+      import '../src/slides.css'
+      window.agent = createAgent({ allow: (step) => !step.confirm || window.approve })
+      createRoot(document.getElementById('root')).render(createElement(App))
+    </script>
+  </body>
+</html>
