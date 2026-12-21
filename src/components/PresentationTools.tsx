@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Toggle, ToggleGroup } from '@ui-sdk/react/toggle'
 import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar'
 import { Eraser, Highlighter, Laser, MousePointer2, PenLine, Redo2, StickyNote, Undo2 } from 'lucide-react'
-import type { Tool } from '../model'
+import type { LaserMode, Tool } from '../model'
 import { ColorPalette } from './ColorPalette'
 
 export const tools = [
@@ -23,13 +23,25 @@ type Props = {
   hidden: boolean
   tool: Tool
   onToolChange: (tool: Tool) => void
+  laserMode: LaserMode
+  onLaserModeChange: (mode: LaserMode) => void
   color: string
   onColorChange: (color: string) => void
   undo?: () => void
   redo?: () => void
 }
 
-export function PresentationTools({ hidden, tool, onToolChange, color, onColorChange, undo, redo }: Props) {
+export function PresentationTools({
+  hidden,
+  tool,
+  onToolChange,
+  laserMode,
+  onLaserModeChange,
+  color,
+  onColorChange,
+  undo,
+  redo,
+}: Props) {
   const [vertical, setVertical] = useState(false)
   useEffect(() => {
     const layout = matchMedia('(max-height: 530px) and (orientation: landscape)')
@@ -84,6 +96,38 @@ export function PresentationTools({ hidden, tool, onToolChange, color, onColorCh
           <Redo2 />
         </ToolbarButton>
       </Toolbar>
+      {tool === 'laser' && (
+        <ToggleGroup<LaserMode>
+          aria-label="Laser mode"
+          className="laser-modes"
+          orientation={orientation}
+          value={[laserMode]}
+          deselectable={false}
+          onValueChange={([mode]) => onLaserModeChange(mode)}
+        >
+          <Toggle value="trail" title="Drag for a short, fading trail">
+            <svg viewBox="0 0 28 20" aria-hidden="true" fill="#ff164a">
+              <path d="M1 16Q10 2 23 4L23 8Q12 5 1 16" />
+              <circle cx="23" cy="6" r="4" stroke="white" />
+            </svg>
+            Trail
+          </Toggle>
+          <Toggle value="trace" title="Draw a line that fades after you release">
+            <svg viewBox="0 0 28 20" aria-hidden="true" fill="none" stroke="#2667ff">
+              <path d="M2 16C20 11 19 0 13 4S6 21 24 11" strokeWidth="2.6" strokeLinecap="round" />
+              <circle cx="24" cy="11" r="3.5" fill="#2667ff" stroke="white" />
+            </svg>
+            Trace
+          </Toggle>
+          <Toggle value="spotlight" title="Hold to dim everything around the pointer">
+            <svg viewBox="0 0 28 20" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="18" rx="4" fill="#383938" />
+              <circle cx="16" cy="9" r="5" fill="white" stroke="#e4f222" strokeWidth="1.5" />
+            </svg>
+            Spotlight
+          </Toggle>
+        </ToggleGroup>
+      )}
       {(tool === 'pen' || tool === 'highlighter') && (
         <ColorPalette
           className={'palette ' + tool}

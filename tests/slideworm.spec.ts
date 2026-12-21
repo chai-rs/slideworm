@@ -449,6 +449,62 @@ test('laser rounds a fast turn while the head stays at the latest pointer positi
   await page.mouse.up()
 })
 
+test('Trace keeps a blue line until release, then fades without adding ink', async ({ page }) => {
+  await page.keyboard.press('l')
+  await expect(button(page, 'Trail')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Trace').click()
+  await button(page, 'Present (P)').click()
+  await expect(button(page, 'Trace')).toBeHidden()
+  const board = page.locator('.board')
+  await expect(board).toHaveCSS('cursor', /laser-trace\.svg/)
+  const rect = (await board.boundingBox())!
+  const pixel = () =>
+    board
+      .locator('.laser-beam')
+      .evaluate((el: HTMLCanvasElement) => Array.from(el.getContext('2d')!.getImageData(800, 450, 1, 1).data))
+  await page.mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height / 2, { steps: 8 })
+  await expect.poll(pixel).toEqual([38, 103, 255, 255])
+  await page.mouse.up()
+  expect(await pixel()).toEqual([38, 103, 255, 255])
+  await expect.poll(pixel).toEqual([0, 0, 0, 0])
+  await button(page, 'Show toolbar').click()
+  await expect(button(page, 'Trace')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Undo')).toBeDisabled()
+})
+
+test('Spotlight follows a press and clears on release or tool change', async ({ page }) => {
+  await button(page, 'Laser pointer (L)').click()
+  await button(page, 'Spotlight').click()
+  await button(page, 'Present (P)').click()
+  const board = page.locator('.board')
+  const tip = board.locator('.laser-tip')
+  const box = (await board.boundingBox())!
+  const x = box.x + 0.7 * box.width
+  const y = box.y + 0.6 * box.height
+  await page.mouse.move(box.x + box.width / 2, y)
+  await expect(tip).toBeHidden()
+  await page.mouse.down()
+  await page.mouse.move(x, y)
+  const ring = (await tip.boundingBox())!
+  expect(ring.width).toBeGreaterThan(box.width * 0.15)
+  expect(ring.x + ring.width / 2).toBeCloseTo(x, 0)
+  expect(ring.y + ring.height / 2).toBeCloseTo(y, 0)
+  await expect(tip).not.toHaveCSS('box-shadow', 'none')
+  await page.mouse.up()
+  await expect(tip).toBeHidden()
+  await page.mouse.down()
+  await page.keyboard.press('v')
+  await expect(tip).toBeHidden()
+  await page.mouse.up()
+  await page.keyboard.press('l')
+  await expect(page.locator('.nav')).toHaveText('1 / 8')
+  await button(page, 'Show toolbar').click()
+  await expect(button(page, 'Spotlight')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Undo')).toBeDisabled()
+})
+
 test('annotations, undo, redo and local persistence', async ({ page }) => {
   const board = page.locator('.board')
   await button(page, 'Sticky note (S)').click()

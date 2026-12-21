@@ -265,8 +265,12 @@ export function Shortcuts() {
         cancel. On touchscreens, drag the page number.
       </p>
       <p>
-        Drag to draw with the laser. Click a note to edit text and font size. Drag the note to move it or a
-        corner to resize it. With Select, swipe to change pages.
+        Press L to use the laser. Drag for a short Trail, draw a fading Trace, or hold Spotlight to dim the
+        rest of the page.
+      </p>
+      <p>
+        Click a note to edit text and font size. Drag the note to move it or a corner to resize it. With
+        Select, swipe to change pages.
       </p>
     </div>
   )

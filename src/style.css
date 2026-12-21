@@ -150,6 +150,7 @@ header,
 .nav,
 .clock,
 .palette,
+.laser-modes,
 .show-controls,
 .note-menu {
   display: flex;
@@ -526,6 +527,7 @@ aside {
 .tools,
 .show-controls,
 .palette,
+.laser-modes,
 .note-menu {
   padding: 6px;
   gap: 3px;
@@ -556,6 +558,7 @@ aside {
   padding: 0;
 }
 .tools button[data-pressed],
+.laser-modes button[data-pressed],
 .show-controls .toolbar-toggle[aria-expanded='true'] {
   color: var(--ink);
   background: var(--accent);
@@ -576,13 +579,29 @@ aside {
 .tools .laser svg {
   transform: rotate(-42deg);
 }
-.palette {
+.palette,
+.laser-modes {
   position: absolute;
   top: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
   border-radius: 10px;
   gap: 7px;
+}
+.laser-modes {
+  gap: 2px;
+  padding: 4px;
+}
+.laser-modes button {
+  gap: 5px;
+  padding: 0 8px;
+  min-height: 32px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.laser-modes button svg {
+  width: 25px;
+  stroke-width: 1;
 }
 .palette button,
 .note-menu .swatch {
@@ -637,8 +656,15 @@ aside {
   cursor: cell;
 }
 .board.laser {
-  cursor: url('/laser.svg') 10 10, crosshair;
+  --pointer: url('/laser.svg');
+  cursor: var(--pointer) 10 10, crosshair;
   overflow: clip;
+}
+.board[data-laser='trace'] {
+  --pointer: url('/laser-trace.svg');
+}
+.board[data-laser='spotlight'] {
+  --pointer: url('/laser-spotlight.svg');
 }
 .laser-beam,
 .laser-tip {
@@ -651,7 +677,16 @@ aside {
   left: -10px;
   width: 20px;
   height: 20px;
-  background: url('/laser.svg');
+  background: var(--pointer);
+}
+.board[data-laser='spotlight'] .laser-tip {
+  width: 22cqw;
+  height: 22cqw;
+  top: -11cqw;
+  left: -11cqw;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 120cqw #080910ab;
 }
 .laser-beam {
   inset: 0;
@@ -1412,10 +1447,27 @@ kbd:first-child {
     width: 17px;
     height: 17px;
   }
-  .palette {
+  .palette,
+  .laser-modes {
     left: 105%;
     transform: none;
     top: 40%;
+  }
+  .laser-modes {
+    flex-direction: column;
+    top: 10%;
+  }
+  main:not(.present) .laser-modes {
+    left: auto;
+    right: calc(100% + 4px);
+  }
+  .laser-modes button {
+    flex-direction: column;
+    gap: 1px;
+    width: 54px;
+    min-height: 42px;
+    padding: 0;
+    font-size: 11px;
   }
   .present .tools-wrap {
     top: 8px;

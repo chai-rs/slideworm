@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { LaserPointer, type Point as LaserPoint } from '@excalidraw/laser-pointer'
 import { Button } from '@ui-sdk/react/button'
 import { Separator } from '@ui-sdk/react/separator'
@@ -11,6 +11,7 @@ import {
   defaultNoteSize,
   noteBounds,
   noteFontSize,
+  type LaserMode,
   type Marks,
   type Note,
   type Point,
@@ -45,20 +46,32 @@ function adjustNote(note: Note, dx: number, dy: number, corner?: Corner): Note {
 
 const trailLifetimeMs = 180
 
-function useLaser() {
+function useLaser(mode: LaserMode | undefined) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const tip = useRef<HTMLSpanElement>(null)
   const trail = useRef<LaserPoint[]>([])
   const frame = useRef(0)
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  const fade = useRef<Animation | null>(null)
+  const tracing = mode === 'trace'
+  const spotlight = mode === 'spotlight'
+
+  function clear() {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    fade.current?.cancel()
+    fade.current = null
+    trail.current.length = 0
+    if (!spotlight) canvas.current?.getContext('2d')?.clearRect(0, 0, 1600, 900)
+    hide()
+  }
   function paint() {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    const cutoff = performance.now() - trailLifetimeMs
+    const cutoff = tracing ? -Infinity : performance.now() - trailLifetimeMs
     const points = trail.current
     while (points.length > 1 && points[1][2] <= cutoff) points.shift()
     ctx.clearRect(0, 0, 1600, 900)
-    if (points.length < 2) {
+    if (points.length < (tracing ? 1 : 2)) {
       frame.current = 0
       return
     }
@@ -68,7 +81,7 @@ function useLaser() {
       size: 3.5,
       simplify: 0,
       streamline: 0,
-      sizeMapping: ({ pressure }) => 0.16 + 0.84 * ((pressure - cutoff) / trailLifetimeMs),
+      sizeMapping: ({ pressure }) => (tracing ? 1 : 0.16 + 0.84 * ((pressure - cutoff) / trailLifetimeMs)),
     })
     const [first, next] = points
     if (first[2] < cutoff) {
@@ -78,8 +91,8 @@ function useLaser() {
     } else stroke.addPoint(first)
     for (let i = 1; i < points.length; i++) stroke.addPoint(points[i])
     const outline = stroke.getStrokeOutline()
-    ctx.globalAlpha = (points[points.length - 1][2] - cutoff) / trailLifetimeMs
-    ctx.fillStyle = '#ff2347'
+    ctx.globalAlpha = tracing ? 1 : (points[points.length - 1][2] - cutoff) / trailLifetimeMs
+    ctx.fillStyle = tracing ? '#2667ff' : '#ff2347'
     ctx.beginPath()
     ctx.moveTo(outline[0][0], outline[0][1])
     for (let i = 1; i < outline.length; i++) {
@@ -88,20 +101,21 @@ function useLaser() {
       ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2)
     }
     ctx.fill()
-    frame.current = requestAnimationFrame(paint)
+    frame.current = tracing ? 0 : requestAnimationFrame(paint)
   }
   function point(e: PointerEvent<HTMLDivElement>, drag: boolean) {
+    if (e.type === 'pointerdown') clear()
+    if (spotlight && !drag) return
     const rect = e.currentTarget.getBoundingClientRect()
     const x = (px: number) => clamp(((px - rect.left) * 1600) / rect.width, 1600)
     const y = (py: number) => clamp(((py - rect.top) * 900) / rect.height, 900)
-    // The mouse uses a native cursor. Touch and pen move the same dot independently of the trail.
-    if (tip.current && e.pointerType !== 'mouse') {
+    // Mouse dots use native cursors. The spotlight and pen or touch tips follow the pointer directly.
+    if (tip.current && (spotlight || e.pointerType !== 'mouse')) {
       tip.current.hidden = false
       tip.current.style.translate = `${x(e.clientX) / 16}cqw ${y(e.clientY) / 16}cqw`
     }
-    if (!drag) return
+    if (!drag || spotlight) return
     const points = trail.current
-    if (e.type === 'pointerdown') points.length = 0
     const now = performance.now()
     const samples = e.nativeEvent.getCoalescedEvents?.()
     for (const event of samples?.length ? samples : [e.nativeEvent]) {
@@ -117,7 +131,13 @@ function useLaser() {
   function hide() {
     if (tip.current) tip.current.hidden = true
   }
-  return { canvas, tip, point, hide }
+  function release() {
+    hide()
+    if (!tracing || !canvas.current) return
+    fade.current = canvas.current.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 850, duration: 450 })
+    fade.current.onfinish = clear
+  }
+  return { canvas, tip, point, hide, release, clear }
 }
 
 type Gesture = {
@@ -130,6 +150,7 @@ type Gesture = {
 }
 type Props = PageProps & {
   tool: Tool
+  laserMode: LaserMode
   color: string
   onChange: (change: Partial<Marks>) => void
   select: () => void
@@ -137,8 +158,20 @@ type Props = PageProps & {
   presenting: boolean
 }
 
-export function Board({ slide, index, total, tool, color, onChange, select, step, presenting }: Props) {
-  const laser = useLaser()
+export function Board({
+  slide,
+  index,
+  total,
+  tool,
+  laserMode,
+  color,
+  onChange,
+  select,
+  step,
+  presenting,
+}: Props) {
+  const activeLaser = tool === 'laser' ? laserMode : undefined
+  const laser = useLaser(activeLaser)
   const gesture = useRef<Gesture | null>(null)
   const [drawing, setDrawing] = useState<Stroke>()
   const [moving, setMoving] = useState<Note>()
@@ -149,6 +182,14 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
   const area = useRef<HTMLTextAreaElement>(null)
   const sizeInput = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!activeLaser) return
+    return () => {
+      // Releasing a laser after switching to Select must not advance the page.
+      gesture.current = null
+      laser.clear()
+    }
+  }, [activeLaser])
   const { notes, strokes } = slide
   const edit = (note: Note) => {
     setEditing(note.id)
@@ -190,9 +231,6 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
       viewport.removeEventListener('scroll', position)
     }
   }, [editing])
-  useEffect(() => {
-    laser.hide()
-  }, [tool])
   function updateNote(note: Note) {
     onChange({ notes: notes.map((n) => (n.id === note.id ? note : n)) })
   }
@@ -292,12 +330,12 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
     gesture.current = null
     setDrawing(undefined)
     setMoving(undefined)
-    laser.hide()
   }
   function up(e: PointerEvent<HTMLDivElement>) {
     const drag = gesture.current
     if (!drag || drag.pointer !== e.pointerId) return
     reset()
+    if (tool === 'laser') laser.release()
     if (drag.stroke) onChange({ strokes: [...strokes, drag.stroke] })
     if (drag.note) {
       if (moving) updateNote(moving)
@@ -313,11 +351,15 @@ export function Board({ slide, index, total, tool, color, onChange, select, step
   return (
     <div
       className={'board ' + tool}
+      data-laser={activeLaser}
       tabIndex={tool === 'sticky' ? -1 : undefined}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
-      onPointerCancel={reset}
+      onPointerCancel={() => {
+        reset()
+        laser.clear()
+      }}
       onPointerLeave={() => {
         if (!gesture.current) laser.hide()
       }}

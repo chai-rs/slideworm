@@ -31,7 +31,7 @@ import {
   X,
   Pause,
 } from 'lucide-react'
-import { demoDeck, makeDeck, makeSlide, type Deck, type Slide, type Tool } from './model'
+import { demoDeck, makeDeck, makeSlide, type Deck, type LaserMode, type Slide, type Tool } from './model'
 import { loadDeck, resumeDeck, saveDeck } from './storage'
 import { extensions, importDeck } from './import'
 import { Board } from './Board'
@@ -99,6 +99,7 @@ export function App() {
   const [saved, setSaved] = useState<'saving' | 'saved' | 'error'>('saving')
   const [index, setIndex] = useState(0)
   const [tool, setTool] = useState<Tool>('select')
+  const [laserMode, setLaserMode] = useState<LaserMode>('trail')
   const [pen, setPen] = useState('#1f1f22')
   const [marker, setMarker] = useState('#e4f222')
   const [modal, setModal] = useState<Modal>()
@@ -462,6 +463,8 @@ export function App() {
               hidden={present && !toolbarOpen}
               tool={tool}
               onToolChange={setTool}
+              laserMode={laserMode}
+              onLaserModeChange={setLaserMode}
               color={color}
               onColorChange={tool === 'pen' ? setPen : setMarker}
               undo={past.current.length ? () => undo() : undefined}
@@ -475,6 +478,7 @@ export function App() {
                   index={index}
                   total={last + 1}
                   tool={tool}
+                  laserMode={laserMode}
                   color={color}
                   select={() => setTool('select')}
                   onChange={patch}

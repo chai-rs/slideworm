@@ -1,4 +1,5 @@
 export type Tool = 'select' | 'laser' | 'pen' | 'highlighter' | 'sticky' | 'eraser'
+export type LaserMode = 'trail' | 'trace' | 'spotlight'
 export type Point = { x: number; y: number }
 export type Stroke = { id: string; path: string; color: string; width: number; translucent: boolean }
 export type Note = Point & {
