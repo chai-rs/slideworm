@@ -449,14 +449,14 @@ test('laser rounds a fast turn while the head stays at the latest pointer positi
   await page.mouse.up()
 })
 
-test('Trace keeps a blue line until release, then fades without adding ink', async ({ page }) => {
+test('Trace keeps a red line until release, then fades without adding ink', async ({ page }) => {
   await page.keyboard.press('l')
   await expect(button(page, 'Trail')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Trace').click()
   await button(page, 'Present (P)').click()
   await expect(button(page, 'Trace')).toBeHidden()
   const board = page.locator('.board')
-  await expect(board).toHaveCSS('cursor', /laser-trace\.svg/)
+  await expect(board).toHaveCSS('cursor', /laser\.svg/)
   const rect = (await board.boundingBox())!
   const pixel = () =>
     board
@@ -465,9 +465,9 @@ test('Trace keeps a blue line until release, then fades without adding ink', asy
   await page.mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height / 2)
   await page.mouse.down()
   await page.mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height / 2, { steps: 8 })
-  await expect.poll(pixel).toEqual([38, 103, 255, 255])
+  await expect.poll(pixel).toEqual([255, 35, 71, 255])
   await page.mouse.up()
-  expect(await pixel()).toEqual([38, 103, 255, 255])
+  expect(await pixel()).toEqual([255, 35, 71, 255])
   await expect.poll(pixel).toEqual([0, 0, 0, 0])
   await button(page, 'Show toolbar').click()
   await expect(button(page, 'Trace')).toHaveAttribute('aria-pressed', 'true')
@@ -491,7 +491,7 @@ test('Spotlight follows a press and clears on release or tool change', async ({ 
   expect(ring.width).toBeGreaterThan(box.width * 0.15)
   expect(ring.x + ring.width / 2).toBeCloseTo(x, 0)
   expect(ring.y + ring.height / 2).toBeCloseTo(y, 0)
-  await expect(tip).not.toHaveCSS('box-shadow', 'none')
+  await expect(tip).toHaveCSS('box-shadow', /rgb\(255, 35, 71\)/)
   await page.mouse.up()
   await expect(tip).toBeHidden()
   await page.mouse.down()

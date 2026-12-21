@@ -600,6 +600,7 @@ aside {
   font-size: 12px;
 }
 .laser-modes button svg {
+  color: #ff164a;
   width: 25px;
   stroke-width: 1;
 }
@@ -660,9 +661,6 @@ aside {
   cursor: var(--pointer) 10 10, crosshair;
   overflow: clip;
 }
-.board[data-laser='trace'] {
-  --pointer: url('/laser-trace.svg');
-}
 .board[data-laser='spotlight'] {
   --pointer: url('/laser-spotlight.svg');
 }
@@ -686,7 +684,9 @@ aside {
   left: -11cqw;
   border-radius: 50%;
   background: none;
-  box-shadow: 0 0 0 2px var(--accent), 0 0 0 120cqw #080910ab;
+  box-shadow:
+    0 0 0 2px #ff2347,
+    0 0 0 120cqw #080910ab;
 }
 .laser-beam {
   inset: 0;

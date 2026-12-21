@@ -92,7 +92,7 @@ function useLaser(mode: LaserMode | undefined) {
     for (let i = 1; i < points.length; i++) stroke.addPoint(points[i])
     const outline = stroke.getStrokeOutline()
     ctx.globalAlpha = tracing ? 1 : (points[points.length - 1][2] - cutoff) / trailLifetimeMs
-    ctx.fillStyle = tracing ? '#2667ff' : '#ff2347'
+    ctx.fillStyle = '#ff2347'
     ctx.beginPath()
     ctx.moveTo(outline[0][0], outline[0][1])
     for (let i = 1; i < outline.length; i++) {

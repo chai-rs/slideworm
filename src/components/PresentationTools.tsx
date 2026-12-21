@@ -106,23 +106,23 @@ export function PresentationTools({
           onValueChange={([mode]) => onLaserModeChange(mode)}
         >
           <Toggle value="trail" title="Drag for a short, fading trail">
-            <svg viewBox="0 0 28 20" aria-hidden="true" fill="#ff164a">
+            <svg viewBox="0 0 28 20" aria-hidden="true" fill="currentColor">
               <path d="M1 16Q10 2 23 4L23 8Q12 5 1 16" />
               <circle cx="23" cy="6" r="4" stroke="white" />
             </svg>
             Trail
           </Toggle>
           <Toggle value="trace" title="Draw a line that fades after you release">
-            <svg viewBox="0 0 28 20" aria-hidden="true" fill="none" stroke="#2667ff">
+            <svg viewBox="0 0 28 20" aria-hidden="true" fill="none" stroke="currentColor">
               <path d="M2 16C20 11 19 0 13 4S6 21 24 11" strokeWidth="2.6" strokeLinecap="round" />
-              <circle cx="24" cy="11" r="3.5" fill="#2667ff" stroke="white" />
+              <circle cx="24" cy="11" r="3.5" fill="currentColor" stroke="white" />
             </svg>
             Trace
           </Toggle>
           <Toggle value="spotlight" title="Hold to dim everything around the pointer">
             <svg viewBox="0 0 28 20" aria-hidden="true">
               <rect x="1" y="1" width="26" height="18" rx="4" fill="#383938" />
-              <circle cx="16" cy="9" r="5" fill="white" stroke="#e4f222" strokeWidth="1.5" />
+              <circle cx="16" cy="9" r="5" fill="white" stroke="currentColor" strokeWidth="1.5" />
             </svg>
             Spotlight
           </Toggle>
